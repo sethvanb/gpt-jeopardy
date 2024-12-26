@@ -1,86 +1,157 @@
-import React, { useState } from 'react';
-import './App.css';
+import React, { useState, useEffect } from "react";
+import OpenAI from "openai";
+import "./App.css";
 
-// Sample questions for Jeopardy
-const categories = [
-  { name: "Science", clues: [100, 200, 300, 400, 500] },
-  { name: "History", clues: [100, 200, 300, 400, 500] },
-  { name: "Sports", clues: [100, 200, 300, 400, 500] },
-  { name: "Music", clues: [100, 200, 300, 400, 500] },
-  { name: "Movies", clues: [100, 200, 300, 400, 500] },
+// Import environment variables
+const apiKey = process.env.REACT_APP_OPENAI_API_KEY;
+
+const allCategories = [
+  "Science",
+  "History",
+  "Sports",
+  "Music",
+  "Movies",
+  "Geography",
+  "Literature",
+  "Technology",
+  "Food",
+  "Art",
+  "Astronomy",
+  "Biology",
+  "Physics",
+  "Chemistry",
+  "Math",
+  "Engineering",
+  "Economics",
+  "Politics",
+  "Philosophy",
+  "Pop Culture",
 ];
 
-const answers = {
-  "Science": {
-    100: "What is the atomic number of hydrogen?",
-    200: "What is the chemical formula for water?",
-    300: "What planet is known as the Red Planet?",
-    400: "What is the powerhouse of the cell?",
-    500: "What is the chemical symbol for gold?"
-  },
-  "History": {
-    100: "Who was the first president of the United States?",
-    200: "In what year did the Titanic sink?",
-    300: "Who was the first emperor of China?",
-    400: "What year did World War II end?",
-    500: "Who wrote the Declaration of Independence?"
-  },
-  "Sports": {
-    100: "Who holds the record for most goals in soccer?",
-    200: "Which country won the first FIFA World Cup?",
-    300: "How many players are on a basketball team?",
-    400: "What sport is Michael Jordan known for?",
-    500: "Who holds the record for most Olympic gold medals?"
-  },
-  "Music": {
-    100: "Who is the king of pop?",
-    200: "What band was Freddie Mercury the lead singer of?",
-    300: "What instrument does a cellist play?",
-    400: "Who composed the famous opera 'The Magic Flute'?",
-    500: "What musical scale has 7 notes?"
-  },
-  "Movies": {
-    100: "Who directed 'Jurassic Park'?",
-    200: "In what movie did Brad Pitt play a character named Tyler Durden?",
-    300: "What movie features a character named 'Forrest Gump'?",
-    400: "What movie won the Academy Award for Best Picture in 1994?",
-    500: "What year was the first Star Wars film released?"
-  }
-};
-
 function App() {
+  const [categories, setCategories] = useState(null);
+  const [questions, setQuestions] = useState({});
+  const [answers, setAnswers] = useState({});
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [selectedClue, setSelectedClue] = useState(null);
   const [score, setScore] = useState(0);
+  const [userAnswer, setUserAnswer] = useState("");
+  const [showAnswer, setShowAnswer] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  const [answeredClues, setAnsweredClues] = useState({});
+  const [loading, setLoading] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    console.log("Fetching data...");
+    setLoading(true);
+    const fetchData = async () => {
+      try {
+        const shuffledCategories = allCategories.sort(() => 0.5 - Math.random());
+        const selected = shuffledCategories.slice(0, 5);
+
+        const prompt = `
+          Generate trivia questions and answers for the following categories:
+          ${selected.join(", ")}. Provide 5 clues and answers for each category.
+          Format the output as:
+          {
+            "CategoryName": {
+              "100": { "question": "Question 1", "answer": "Answer 1" },
+              ...
+            }
+          }
+        `;
+
+        const openai = new OpenAI({ apiKey, dangerouslyAllowBrowser: true });
+
+        const response = await openai.chat.completions.create({
+          model: "gpt-4o-mini",
+          messages: [{ role: "user", content: prompt }],
+        });
+
+        const data = JSON.parse(response.choices[0].message.content.trim());
+        console.log("Fetched data:", data); 
+        setCategories(Object.keys(data));
+        setQuestions(data);
+
+        const answersData = Object.fromEntries(
+          Object.entries(data).map(([category, clues]) => [
+            category,
+            Object.fromEntries(
+              Object.entries(clues).map(([value, qa]) => [value, qa.answer])
+            ),
+          ])
+        );
+        setAnswers(answersData);
+        setError(null);
+      } catch (error) {
+        setError("Failed to load game data. Please try again later.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
+
 
   const handleSelectClue = (category, clueValue) => {
     setSelectedCategory(category);
     setSelectedClue(clueValue);
+    setUserAnswer("");
+    setShowAnswer(false);
+    setFeedback("");
   };
 
-  const handleAnswer = (answer) => {
-    // Example answer logic, could be more sophisticated
-    const isCorrect = prompt(`What is your answer for the clue: "${answers[selectedCategory][selectedClue]}"`) === answer;
-    if (isCorrect) {
-      setScore(score + selectedClue);
-    } else {
-      setScore(score - selectedClue);
+  const handleAnswerSubmit = () => {
+    const correctAnswer = answers[selectedCategory]?.[selectedClue];
+  
+    if (correctAnswer) {
+      if (userAnswer.toLowerCase().trim() === correctAnswer.toLowerCase()) {
+        setScore(score + parseInt(selectedClue, 10));
+        setFeedback("Correct!");
+      } else {
+        setScore(score - parseInt(selectedClue, 10));
+        setFeedback(`Incorrect. The correct answer was: ${correctAnswer}`);
+      }
+  
+      setShowAnswer(true);
+  
+      // Mark the current question as answered
+      setAnsweredClues((prev) => ({
+        ...prev,
+        [selectedCategory]: {
+          ...(prev[selectedCategory] || {}),
+          [selectedClue]: true,
+        },
+      }));
+  
+      // Reset selection to allow choosing another question
+      setTimeout(() => {
+        setSelectedCategory(null);
+        setSelectedClue(null);
+        setUserAnswer("");
+        setShowAnswer(false);
+        setFeedback("");
+      }, 3000); // Optional delay for feedback visibility
     }
-
-    setSelectedCategory(null);
-    setSelectedClue(null);
   };
 
   const renderBoard = () => {
     return categories.map((category, idx) => (
       <div key={idx} className="category">
-        <h2>{category.name}</h2>
+        <h2>{category}</h2>
         <div className="clues">
-          {category.clues.map((clueValue) => (
+          {["100", "200", "300", "400", "500"].map((clueValue) => (
             <button
               key={clueValue}
-              onClick={() => handleSelectClue(category.name, clueValue)}
-              className="clue-button"
+              onClick={() => handleSelectClue(category, clueValue)}
+              className={`clue-button ${
+                answeredClues[category]?.[clueValue] ? "disabled" : ""
+              }`}
+              disabled={
+                !!selectedClue || !!answeredClues[category]?.[clueValue]
+              }
             >
               ${clueValue}
             </button>
@@ -92,12 +163,23 @@ function App() {
 
   const renderQuestion = () => {
     if (selectedCategory && selectedClue) {
-      const clueText = answers[selectedCategory][selectedClue];
+      const questionText =
+        questions[selectedCategory]?.[selectedClue]?.question || "Loading...";
       return (
-        <div className="question-container">
+        <div className="question-overlay">
           <h3>Category: {selectedCategory}</h3>
-          <p>{clueText}</p>
-          <button onClick={() => handleAnswer(clueText)}>Submit Answer</button>
+          <p>Clue Value: ${selectedClue}</p>
+          <p>Question: {questionText}</p>
+          <input
+            type="text"
+            value={userAnswer}
+            onChange={(e) => setUserAnswer(e.target.value)}
+            placeholder="Your answer here"
+          />
+          <button onClick={handleAnswerSubmit} disabled={showAnswer}>
+            Submit Answer
+          </button>
+          {showAnswer && <p>{feedback}</p>}
         </div>
       );
     }
@@ -108,13 +190,19 @@ function App() {
     <div className="App">
       <h1>Jeopardy Game</h1>
       <h2>Score: ${score}</h2>
-      <div className="game-board">
-        {renderBoard()}
-      </div>
-      {renderQuestion()}
+      {loading ? (
+        <p>Loading game data...</p>
+      ) : error ? (
+        <p className="error-message">{error}</p>
+      ) : selectedCategory && selectedClue ? (
+        renderQuestion()
+      ) : (
+        <div className="game-board">
+          {categories?.length > 0 ? renderBoard() : <p>Loading game board...</p>}
+        </div>
+      )}
     </div>
   );
 }
 
 export default App;
-

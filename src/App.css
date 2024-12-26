@@ -1,60 +1,66 @@
 .App {
   text-align: center;
-  padding: 20px;
+}
+
+.game-board {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
 }
 
 .category {
-  display: inline-block;
-  margin: 10px;
-}
-
-.category h2 {
-  background-color: #3e4b5b;
-  color: white;
-  padding: 10px;
+  flex: 1;
+  text-align: left;
 }
 
 .clues {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  gap: 10px;
 }
 
 .clue-button {
-  margin: 5px;
-  padding: 15px;
+  padding: 10px;
   font-size: 16px;
-  background-color: #f1c40f;
-  border: none;
-  cursor: pointer;
-}
-
-.clue-button:hover {
-  background-color: #f39c12;
-}
-
-.question-container {
-  margin-top: 20px;
-  background-color: #f7f7f7;
-  padding: 20px;
-  border-radius: 10px;
-  border: 2px solid #ccc;
-}
-
-button {
-  padding: 10px 20px;
-  background-color: #3498db;
+  background-color: #4caf50;
   color: white;
   border: none;
+  border-radius: 5px;
   cursor: pointer;
 }
 
-button:hover {
-  background-color: #2980b9;
+.clue-button.disabled {
+  background-color: #ccc;
+  cursor: not-allowed;
 }
 
-.game-board {
+.question-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(0, 0, 0, 0.9);
+  color: white;
   display: flex;
-  justify-content: space-between;
-  margin-bottom: 20px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.question-overlay input {
+  margin: 10px 0;
+  padding: 10px;
+  font-size: 16px;
+}
+
+.question-overlay button {
+  padding: 10px;
+  font-size: 16px;
+  background-color: #4caf50;
+  color: white;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
 }
